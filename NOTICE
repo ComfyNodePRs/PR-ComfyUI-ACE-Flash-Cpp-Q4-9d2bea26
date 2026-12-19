@@ -1,0 +1,9 @@
+This repository's Python node is MIT (see LICENSE).
+
+Bundled and downloaded acemusic-lm binaries are built from ACE Music V1 Flash
+(Apache License 2.0, https://github.com/ACE-Music/ACE-Music-V1-Flash) linked
+with llama.cpp / ggml (MIT, https://github.com/ggml-org/llama.cpp).
+
+ACE Music v1 Flash model weights (including Q4 GGUF) are not included. They are
+released under the ACE Music v1 Flash Community License Agreement:
+https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE

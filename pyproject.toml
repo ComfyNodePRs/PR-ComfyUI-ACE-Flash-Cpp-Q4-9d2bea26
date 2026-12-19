@@ -1,0 +1,14 @@
+[project]
+name = "comfyui-ace-flash-cpp-q4"
+description = "Q4 GGUF backend for ACE Music Flash LM (plan/ABC/music) via acemusic-lm."
+version = "0.1.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+
+[project.urls]
+Repository = "https://github.com/theSharque/ComfyUI-ACE-Flash-Cpp-Q4"
+
+[tool.comfy]
+PublisherId = "sharque"
+DisplayName = "ComfyUI-ACE-Flash-Cpp-Q4"
+Icon = ""

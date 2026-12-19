@@ -1,0 +1,129 @@
+name: Build acemusic-lm
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  ACE_REPO: ACE-Music/ACE-Music-V1-Flash
+  ACE_REF: 466098bb9b8e1e1d8aa0fcf003a4ed68bb0d5740
+
+jobs:
+  build:
+    name: ${{ matrix.package }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: linux-x64-vulkan
+            os: ubuntu-24.04
+            sdk: linux-x64-vulkan.sh
+          - package: linux-x64-cpu
+            os: ubuntu-22.04
+            sdk: ""
+          - package: linux-arm64-cpu
+            os: ubuntu-22.04-arm
+            sdk: ""
+          - package: windows-x64-cpu
+            os: windows-2022
+            sdk: ""
+          - package: windows-x64-vulkan
+            os: windows-2022
+            sdk: windows-x64-vulkan.ps1
+          - package: macos-arm64-metal
+            os: macos-15
+            sdk: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.ACE_REPO }}
+          ref: ${{ env.ACE_REF }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Ninja
+        run: python -m pip install --quiet ninja
+
+      - uses: ./src/cpp/ci/windows
+        if: runner.os == 'Windows'
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
+
+      - name: Linux Vulkan SDK
+        if: runner.os == 'Linux' && matrix.sdk != ''
+        env:
+          SDK: ${{ matrix.sdk }}
+        run: bash "src/cpp/ci/$SDK"
+
+      - name: Windows Vulkan SDK
+        if: runner.os == 'Windows' && matrix.sdk != ''
+        env:
+          SDK: ${{ matrix.sdk }}
+        run: |
+          & "./src/cpp/ci/$env:SDK"
+
+      - name: macOS Ninja
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Compile
+        env:
+          PACKAGE: ${{ matrix.package }}
+        shell: bash
+        run: python src/cpp/ci/build.py "$PACKAGE"
+
+      - name: Zip worker
+        env:
+          PACKAGE: ${{ matrix.package }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import subprocess
+          import zipfile
+          from pathlib import Path
+
+          stage = Path("cpp-stage")
+          exe = stage / "acemusic-lm.exe"
+          if not exe.is_file():
+              exe = stage / "acemusic-lm"
+              subprocess.run(["strip", str(exe)], check=False)
+          if not exe.is_file():
+              raise SystemExit(f"missing worker in {stage}")
+          out = Path("dist")
+          out.mkdir(exist_ok=True)
+          zpath = out / f"acemusic-lm-{os.environ['PACKAGE']}.zip"
+          with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as packed:
+              packed.write(exe, exe.name)
+          print(zpath, zpath.stat().st_size)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acemusic-lm-${{ matrix.package }}
+          path: dist/acemusic-lm-*.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acemusic-lm-*
+          merge-multiple: true
+          path: packages
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: packages/*
