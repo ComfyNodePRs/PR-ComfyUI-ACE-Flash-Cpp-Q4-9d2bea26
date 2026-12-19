@@ -6,7 +6,7 @@ The node does **not** ship model weights or `acemusic-lm`. On first run it downl
 
 ## Install the node
 
-Needs a current ComfyUI with native ACE Music Flash nodes.
+Needs a current ComfyUI with native ACE Music Flash (`TextEncodeAceMusicFlash`, `EmptyAceMusicFlashLatentAudio`, sampler `ab3`). No other custom nodes. ComfyUI-GGUF is optional; GGUF can live in `models/diffusion_models/`.
 
 ```bash
 cd ComfyUI/custom_nodes
@@ -65,11 +65,28 @@ Do not drop in a random community Flash GGUF unless it was built with the same A
 
 Optional: if `loop/config.json` sits next to the GGUF (or at `../lm/loop/config.json`), the worker passes `--expect-ortho-eps`. Missing file is fine.
 
-## Workflow
+## Example workflow
 
-1. **Load ACE Music Flash (INT8 + cpp Q4)** — pick the INT8 checkpoint and `lm-Q4_K_M.gguf`.
-2. Or: **CheckpointLoaderSimple** (INT8) → **ACE Music Flash CLIP (cpp Q4)** on the CLIP output.
-3. Rest of the graph is the stock Flash template: Generate ABC / Generate Music → KSampler → VAE decode.
+File: [`workflows/ace-flash-example.json`](workflows/ace-flash-example.json).
+
+In ComfyUI: **Workflow → Open** (or drag the JSON onto the canvas). Put the two model files in place first, then Queue.
+
+The graph is the working layout. Only the caption is a generic demo (lo-fi jazz cafe, instrumental). Lyrics are `[Instrumental]`.
+
+| Node | Role |
+| --- | --- |
+| **Load ACE Music Flash (INT8 + cpp Q4)** | INT8 ckpt + `lm-Q4_K_M.gguf` |
+| Caption / Lyrics | User text |
+| Seed | Shared by LM encode and KSampler |
+| **ACE Music Flash Generate Music** | Plan + music tokens via `acemusic-lm`; `plan_mode=generate`, ABC off |
+| Empty ACE Music Flash Latent Audio | Length from `seconds` |
+| KSampler | `ab3` / `simple`, 15 steps, cfg 1 |
+| VAE Decode (Audio) | Waveform |
+| Save Audio | `output/audio/ace_music_flash_*.mp3` |
+
+Besides this pack, every node in that graph is **comfy-core**. Do not install extra Manager packs for it.
+
+Without the example JSON: **Load ACE Music Flash (INT8 + cpp Q4)**, or **CheckpointLoaderSimple** → **ACE Music Flash CLIP (cpp Q4)** on CLIP, then the same stock Flash nodes.
 
 ## Binaries
 
