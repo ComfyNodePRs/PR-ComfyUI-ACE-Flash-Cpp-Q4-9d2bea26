@@ -1,62 +1,28 @@
-name: Publish to Comfy Registry
-
+name: Publish to Comfy registry
 on:
+  workflow_dispatch:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+      - master
+    paths:
+      - "pyproject.toml"
 
 permissions:
-  contents: read
+  issues: write
 
 jobs:
   publish-node:
-    name: Publish Custom Node
+    name: Publish Custom Node to registry
     runs-on: ubuntu-latest
+    if: ${{ github.repository_owner == 'theSharque' }}
     steps:
       - name: Check out code
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
-
-      - name: Install tools
-        run: pip install comfy-cli ruff
-
-      - name: Sync version from tag
-        shell: bash
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-].*)?$ ]]; then
-            echo "Tag must be like v1.2.3 (got: $TAG)"
-            exit 1
-          fi
-          python3 - <<PY
-          from pathlib import Path
-          import re
-          path = Path("pyproject.toml")
-          text = path.read_text(encoding="utf-8")
-          version = "${VERSION}"
-          updated, n = re.subn(
-              r'(?m)^version\s*=\s*"[^"]*"',
-              f'version = "{version}"',
-              text,
-              count=1,
-          )
-          if n != 1:
-              raise SystemExit("Failed to update version in pyproject.toml")
-          path.write_text(updated, encoding="utf-8")
-          print(f"pyproject.toml version -> {version}")
-          PY
-
-      - name: Publish node
-        env:
-          REGISTRY_ACCESS_TOKEN: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
-        run: |
-          if [ -z "$REGISTRY_ACCESS_TOKEN" ]; then
-            echo "Missing secret REGISTRY_ACCESS_TOKEN"
-            exit 1
-          fi
-          comfy --skip-prompt --no-enable-telemetry node publish --token "$REGISTRY_ACCESS_TOKEN"
+          submodules: true
+      - name: Publish Custom Node
+        uses: Comfy-Org/publish-node-action@v1
+        with:
+          ## Add your own personal access token to your Github Repository secrets and reference it here.
+          personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
